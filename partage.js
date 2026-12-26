@@ -13,7 +13,7 @@ const pose = new Map(); // dernière place connue des voitures que quelqu'un con
 function plat(S, conduites) {
   const m = new Map(); const va = (v, p, k) => {
     if (v === undefined || typeof v === 'function') return; if (!estObj(v)) { m.set(p, typeof v === 'number' ? !isFinite(v) ? null : k === 'left' || k === 'age' ? Math.round(v / 5) * 5 : k === 'temp' ? Math.round(v * 10) / 10 : v : v); return; }
-    if (Array.isArray(v)) { if (RANGS.has(k)) { m.set(p, ARR); for (let i = 0; i < v.length; i++) if (v[i] != null) m.set(p + '|' + i, estObj(v[i]) ? '\u0002' + JSON.stringify(v[i]) : v[i]); return; } if (v.length && !v.every(estObj)) { m.set(p, '\u0002' + JSON.stringify(v)); return; } m.set(p, ARR); for (const o of v) va(o, p + '|@' + cle(o), ''); return; }
+    if (Array.isArray(v)) { if (RANGS.has(k)) { m.set(p, ARR); for (let i = 0; i < v.length; i++) if (v[i] != null) m.set(p + '|' + i, estObj(v[i]) ? '\u0002' + JSON.stringify(v[i]) : v[i]); return; } if (v.length && !v.every(o => estObj(o) && !Array.isArray(o))) { m.set(p, '\u0002' + JSON.stringify(v)); return; } m.set(p, ARR); for (const o of v) va(o, p + '|@' + cle(o), ''); return; }
     m.set(p, OBJ); const auto = v.parts && v.panels; let q = v; if (auto) { if (conduites && conduites.has(v.id)) q = pose.get(v.id) || v; else pose.set(v.id, {x: v.x, z: v.z, yaw: v.yaw}); }
     for (const c in v) { if (c === '_k' || c === 'before' || auto && VOLE.has(c)) continue; va(auto && (c === 'x' || c === 'z' || c === 'yaw') ? q[c] : v[c], p + '|' + c, c); } };
   for (const k in S) if (!HORS.has(k) && k !== 'v') va(S[k], k, k); return m;

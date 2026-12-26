@@ -3,7 +3,7 @@
 (function () {
 'use strict';
 const G = window.Game, {el, btn, card, say, P} = G, $ = id => document.getElementById(id), B = document.body, T = THREE, {Invite, Hote, plat, empreinte, ecarts, applique} = window.Partage;
-const PROTO = 7, MAX = 4, LETTRES = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', SITE = 'https://bstpr42.github.io/epaves-et-fils/', NOMS = 'epaves-nom', SESSION = 'epaves-salon', BANNIS = 'epaves-bannis';
+const PROTO = 8, MAX = 4, LETTRES = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', SITE = 'https://bstpr42.github.io/epaves-et-fils/', NOMS = 'epaves-nom', SESSION = 'epaves-salon', BANNIS = 'epaves-bannis';
 const LISTE = Persos.LISTE, NP = LISTE.length;
 const LOIN = !/github\.io$|^localhost$|^127\./.test(location.hostname);
 let peer = null, role = null, code = '', moi = 0, nom = '', hote = null, pret = false, dehors = false, entre = false, copie = null, verrou = false;
@@ -47,7 +47,7 @@ function ouvrirPoche(k, n) { const p = poches(); if (!p[k]) p[k] = {n, a: 0, r: 
 // ---------------------------------------------------------------- Messages affichés chez tout le monde
 const annonce = (t, c) => { if (role === 'hote') for (const i of invites.values()) dire(i.c, {t: 'dit', x: t, c}); };
 const ebruite = t => { if (!role) return; if (role === 'hote') annonce(`${nom} ${t}`, ''); else dire(hote, {t: 'bruit', x: t}); };
-const klaxon = () => { if (role === 'hote') for (const i of invites.values()) dire(i.c, {t: 'klax', id: 0}); else if (role) dire(hote, {t: 'klax'}); }, entendre = id => { const j = autres.get(id); if (!j || !j.but || !G.son.ac) return; const d = Math.hypot(j.but.x - P.x, j.but.z - P.z); if (d < 90) G.son.joue('klaxon', 0.55 * Math.pow(1 - d / 90, 2)); };
+const klaxon = k => { if (role === 'hote') for (const i of invites.values()) dire(i.c, {t: 'klax', id: 0, k}); else if (role) dire(hote, {t: 'klax', k}); }, entendre = (id, k) => { const j = autres.get(id); if (!j || !j.but || !G.son.ac) return; const d = Math.hypot(j.but.x - P.x, j.but.z - P.z); if (d < 90) G.klaxonDe(Math.round(num(k, 0, 2)), 0.55 * Math.pow(1 - d / 90, 2)); };
 const phrase = t => String(t ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90), entendu = (id, t) => { const j = autres.get(id); if (!j || !t) return; say(`${j.nom} : ${t}`); G.son.joue && G.son.ac && G.son.joue('clic1', 0.5); bulle(j, t); };
 function envoyerPhrase(t) { t = phrase(t); if (!t) return; say(`Toi : ${t}`); if (role === 'hote') for (const i of invites.values()) dire(i.c, {t: 'chat', id: 0, x: t}); else dire(hote, {t: 'chat', x: t}); }
 let zone = null; function parler() { if (!role || zone) return; zone = el('div'); zone.id = 'parler'; const i = el('input'), z = el('div', 'btns'), fini = () => { if (!zone) return; zone.remove(); zone = null; for (const k in G.keys) G.keys[k] = false; }; i.type = 'text'; i.maxLength = 90; i.placeholder = 'Écris à ton équipe, puis Entrée'; i.setAttribute('aria-label', 'Message'); i.autocomplete = 'off'; for (const n of ['keydown', 'keyup', 'keypress']) i.addEventListener(n, e => { e.stopPropagation(); if (n !== 'keydown') return; if (e.key === 'Enter') { envoyerPhrase(i.value); fini(); } if (e.key === 'Escape') fini(); }); for (const t of ['J’arrive !', 'Viens voir', 'Il manque une pièce', 'Je m’en occupe', 'Merci !']) { const b = el('button', '', t); b.onpointerdown = e => { e.preventDefault(); envoyerPhrase(t); fini(); }; z.append(b); } zone.append(i, z); $('hud').append(zone); for (const k in G.keys) G.keys[k] = false; setTimeout(() => i.focus(), 0); i.onblur = () => setTimeout(fini, 150); }
@@ -76,7 +76,7 @@ function accueillir(c) { c.on('open', () => { let i = null; const t = setTimeout
     else if (m.t === 'offre' && !vis) { const x = G.simOffre(i.cle, !!m.g, rangDe(i.cle) === 'employe' || m.b === 'poche' ? 'poche' : 'caisse'); if (x) dire(c, {t: 'dit', x, c: 'bad'}); }
     else if (m.t === 'course' && !vis) { const x = G.courseAct(i.cle, String(m.a), m.o && typeof m.o === 'object' ? m.o : {}); if (x) dire(c, {t: 'dit', x, c: 'bad'}); }
     else if (m.t === 'chat' && i.vu - (i.chat || 0) > 600) { i.chat = i.vu; const x = phrase(m.x); entendu(i.id, x); for (const q of invites.values()) if (q !== i) dire(q.c, {t: 'chat', id: i.id, x}); }
-    else if (m.t === 'klax' && i.vu - (i.klx || 0) > 350) { i.klx = i.vu; entendre(i.id); for (const q of invites.values()) if (q !== i) dire(q.c, {t: 'klax', id: i.id}); }
+    else if (m.t === 'klax' && i.vu - (i.klx || 0) > 350) { i.klx = i.vu; entendre(i.id, m.k); for (const q of invites.values()) if (q !== i) dire(q.c, {t: 'klax', id: i.id, k: m.k}); }
     else if (m.t === 'fais' && !vis) { if (m.q === 'salle') { const j = autres.get(i.id); if (j && j.but) j.but.o = 'auc'; G.ouvreSalle(); if (G.sim) dire(c, {t: 'vente', s: G.etatVente()}); } else if (m.q === 'nuit') { G.nuit(); const x = `${i.nom} a dormi : une nouvelle journée commence.`; say(x); annonce(x, ''); } else if (m.q === 'annonces' && Date.now() - G.S.adsAt > 45e3) G.refreshAds(true); }
     else if (m.t === 'refais') { i.suivi = new Hote(G.S, conduites()); dire(c, {t: 'etat', S: JSON.parse(JSON.stringify(G.S, window.Partage.nettoie))}); } });
   const fin = () => { if (i) perdre(i); }; c.on('close', fin); c.on('error', fin); }); }
@@ -89,7 +89,7 @@ async function rejoindre(k) { await script(); peer = await ouvrirPeer(); return 
     else if (!pret) return;
     else if (m.t === 'ops') { envoyer(); const f = copie.entrer(G.S, m); G.etatChange(f); }
     else if (m.t === 'etat') { const a = plat(G.S), b = plat(m.S), o = ecarts(a, b, m.S).map(q => q[0] === '+' ? ['=', q[1], (typeof a.get(q[1]) === 'number' ? a.get(q[1]) : 0) + q[2]] : q); for (const op of o) applique(G.S, op); copie = new Invite(G.S); G.etatChange(o); }
-    else if (m.t === 'chat') entendu(num(m.id, 0, 3), phrase(m.x)); else if (m.t === 'klax') entendre(num(m.id, 0, 3));
+    else if (m.t === 'chat') entendu(num(m.id, 0, 3), phrase(m.x)); else if (m.t === 'klax') entendre(num(m.id, 0, 3), m.k);
     else if (m.t === 'vente') G.recoitVente(m.s, m.e);
     else if (m.t === 'dit') say(String(m.x).slice(0, 220), ['good', 'bad'].includes(m.c) ? m.c : '');
     else if (m.t === 'tous') { const ici = new Set(); for (const [id, n, e, q, pi] of m.l.slice(0, 4)) { if (id === moi) continue; ici.add(id); const j = joueur(num(id, 0, 3), propre(n) || 'Joueur', pi), w = valide(e); j.cle = String(q); if (w) { j.but = w; j.vu = vu; } } for (const id of [...autres.keys()]) if (!ici.has(id)) partir(id); if (m.v) G.W.recale(m.v); if (m.f != null) G.W.horloge(num(m.f, 0, 1e9)); if (m.h != null) { G.S.hour = num(m.h, 0, 24); G.decal = m.d - Date.now(); if (m.w !== G.wx.k && ['clear', 'cloud', 'rain'].includes(m.w)) G.setWx(m.w); } if (m.e != null) { envoyer(); if (copie.calme && empreinte(copie.ombre) !== m.e) { if (++doute > 1) { doute = 0; dire(c, {t: 'refais'}); } } else doute = 0; } }

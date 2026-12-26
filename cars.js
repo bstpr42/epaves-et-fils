@@ -99,19 +99,23 @@ float fb(vec3 p){return n3(p)*.5+n3(p*2.1)*.3+n3(p*4.7)*.2;}\n`;
 // Peinture d'un panneau : couleur + nouvelle couche en cours + rouille + saleté, le tout calculé dans le shader
 function paintMat(color) {
   const m = new T.MeshPhysicalMaterial({color, roughness: 0.42, metalness: 0.12, side: T.DoubleSide, clearcoat: 1, clearcoatRoughness: 0.07});
-  const u = m.userData.u = {uNew: {value: new T.Color(color)}, uPaint: {value: 0}, uRust: {value: 0}, uDirt: {value: 0}, uSeed: {value: Math.random() * 40}, uGlow: {value: 0}};
+  const u = m.userData.u = {uNew: {value: new T.Color(color)}, uPaint: {value: 0}, uRust: {value: 0}, uDirt: {value: 0}, uSeed: {value: Math.random() * 40}, uGlow: {value: 0}, uBn: {value: 0}, uBc: {value: new T.Color('#fff')}, uBl: {value: 0.9}};
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = 'varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;');
-    s.fragmentShader = 'varying vec3 vP;uniform vec3 uNew;uniform float uPaint,uRust,uDirt,uSeed,uGlow;float rk,dk;\n' + NOISE + s.fragmentShader
+    s.vertexShader = 'varying vec3 vP,vO;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vO=normal;');
+    s.fragmentShader = 'varying vec3 vP,vO;uniform vec3 uNew,uBc;uniform float uPaint,uRust,uDirt,uSeed,uGlow,uBn,uBl;float rk,dk;\n' + NOISE + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 q=vP+uSeed; float a=fb(q*5.),b=fb(q*3.1+9.); float pk=smoothstep(1.02-uPaint*1.1,1.12-uPaint*1.1,.35+a*.65+.0001); diffuseColor.rgb=mix(diffuseColor.rgb,uNew,uPaint>=1.?1.:pk);
+        if(uBn>.5){vec3 no=normalize(vO);float ax=abs(vP.x),h=step(.32,abs(no.y)+(1.-step(.5,abs(no.x)))*.5),k=0.,l=step(.5,abs(no.x)),dy=uBl-vP.y; // bandes : dessus, flancs, damier, deux tons
+          if(uBn<1.5)k=h*smoothstep(.05,.058,ax)*(1.-smoothstep(.2,.208,ax)); else if(uBn<2.5)k=h*smoothstep(-.36,-.352,vP.x)*(1.-smoothstep(-.12,-.112,vP.x))+h*smoothstep(-.09,-.084,vP.x)*(1.-smoothstep(-.05,-.044,vP.x));
+          else if(uBn<3.5)k=l*(smoothstep(.2,.206,dy)*(1.-smoothstep(.29,.296,dy))+smoothstep(.315,.321,dy)*(1.-smoothstep(.34,.346,dy))); else if(uBn<4.5){float c=step(.5,fract((floor(vP.z*9.)+floor(dy*9.))*.5));k=l*step(.111,dy)*step(dy,.444)*c;} else k=l*smoothstep(.2,.206,dy);
+          diffuseColor.rgb=mix(diffuseColor.rgb,uBc,clamp(k,0.,1.));}
         float t=1.02-uRust*.72; rk=uRust>.01?smoothstep(t-.05,t+.05,a+.18*(1.-smoothstep(.25,.6,vP.y))):0.; vec3 rc=mix(vec3(.23,.07,.02),vec3(.42,.16,.05),fb(q*19.)); diffuseColor.rgb=mix(diffuseColor.rgb,rc,rk);
         dk=clamp(uDirt*(.35+b*1.1+.5*(1.-smoothstep(.2,.8,vP.y))),0.,.93)*step(.01,uDirt); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.155,.1)*(.7+a*.6),dk); diffuseColor.rgb+=uGlow*vec3(.16,.13,.02);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.95,max(rk,dk));')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=1.-max(rk,dk);material.clearcoatRoughness=mix(material.clearcoatRoughness,.6,max(rk,dk*1.4>1.?1.:dk));\n#endif\n');
   };
-  m.customProgramCacheKey = () => 'tole2'; return m;
+  m.customProgramCacheKey = () => 'tole3'; return m;
 }
 // chaque sommet peut porter sa propre matière (attribut mr : métal, rugosité), sinon celle du matériau s'applique
 const std = (o) => { const wear = o.roughness >= 0.85 ? 1 : 0, ln = o.lens; delete o.lens; const m = new T.MeshStandardMaterial(Object.assign({vertexColors: true, roughness: 0.62, metalness: 0.15}, o)); m.onBeforeCompile = s => { s.vertexShader = 'attribute vec2 mr;varying vec2 vMR;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMR=mr;'); s.fragmentShader = 'varying vec2 vMR;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(vMR.y>.01)roughnessFactor=' + (wear ? 'mix(vMR.y,.95,.7);' : 'vMR.y;')).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(vMR.y>.01)metalnessFactor=vMR.x' + (wear ? '*.45;' : ';')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + (ln ? '\nif(vMR.y>.13)totalEmissiveRadiance*=0.;' : '')); }; m.customProgramCacheKey = () => 'mr' + wear + (ln ? 'l' : ''); return m; };
@@ -283,6 +287,16 @@ function shell(id) { // géométries partagées entre toutes les voitures d'un m
 }
 const bar = (a, b, r, mat) => { const A = new T.Vector3(...a), B = new T.Vector3(...b), m = new T.Mesh(new T.CylinderGeometry(r, r, A.distanceTo(B), 8), mat); m.position.copy(A).lerp(B, 0.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), B.sub(A).normalize()); return m; };
 
+// ---- Tuning : bandes, jantes, vitres, néon, aileron, abaissement (car.tun)
+const jantes = new Map(); function jante(g, col) { if (!g || !g.attributes.color) return g; const k = g.uuid + col; if (jantes.has(k)) return jantes.get(k); const o = g.clone(), c = o.attributes.color, C = new T.Color(col), L = Math.max(0.12, (C.r + C.g + C.b) / 3); const a = new Float32Array(c.count * 3); for (let i = 0; i < c.count; i++) { const x = c.getX(i), y = c.getY(i), z = c.getZ(i), l = (x + y + z) / 3, q = l > 0.2 && Math.max(x, y, z) - Math.min(x, y, z) < 0.25; const f = q ? 0.35 + l * 0.95 : 1; a[i * 3] = q ? C.r * f : x; a[i * 3 + 1] = q ? C.g * f : y; a[i * 3 + 2] = q ? C.b * f : z; } o.setAttribute('color', new T.BufferAttribute(a, 3)); if (jantes.size > 60) jantes.clear(); jantes.set(k, o); return o; }
+let halo = null; function haloTex() { if (halo) return halo; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); for (let i = 0; i < 128; i++) for (let j = 0; j < 128; j++) { const u = Math.abs(i - 63.5) / 63.5, v = Math.abs(j - 63.5) / 63.5, d = Math.pow(Math.pow(u, 3.2) + Math.pow(v, 3.2), 1 / 3.2); x.fillStyle = `rgba(255,255,255,${Math.pow(Math.max(0, 1 - d), 1.35)})`; x.fillRect(i, j, 1, 1); } halo = new T.CanvasTexture(c); return halo; }
+function tuner(v) { const t = v.car.tun || {}, sig = JSON.stringify(t); if (sig === v.tunSig) return; const avant = v.tunSig; v.tunSig = sig; if (avant === undefined && sig === '{}') return; const m = v.m, g = v.g;
+  for (const id in v.panels) { const u = v.panels[id].userData.u; u.uBn.value = t.b || 0; u.uBc.value.set(t.bc || '#ffffff'); u.uBl.value = m.belt; }
+  v.bas = t.low ? 0.055 : 0; for (const id of ['roueAVG', 'roueAVD', 'roueARG', 'roueARD']) { const o = v.slots[id], ri = refIndex(v.car.model, 'pneu'); const hi = partGeo('pneu', ri), lo = partLo('pneu', ri), a = t.j ? jante(hi, t.j) : hi, b = t.j ? jante(lo, t.j) : lo; o.userData.g = [a, b]; o.geometry = v.isFar ? b : a; o.position.y = g.pos[id][1] + v.bas; const f = v.slots['frein' + id.slice(4)]; if (f) f.position.y = g.pos['frein' + id.slice(4)][1] + v.bas; }
+  if (t.vt && !v.verre) { v.verre = MAT.glass.clone(); v.verre.color.set('#07090b'); v.verre.opacity = 0.82; } v.body.traverse(o => { if (o.material === MAT.glass || o.material === v.verre) o.material = t.vt ? v.verre : MAT.glass; });
+  if (v.neon) { v.root.remove(v.neon); v.neon.geometry.dispose(); v.neon.material.dispose(); v.neon = null; } if (t.n) { v.neon = new T.Mesh(new T.PlaneGeometry(m.W + 1.5, m.L + 1.5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({map: haloTex(), color: t.n, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3})); v.neon.position.y = 0.045; v.neon.renderOrder = 2; v.root.add(v.neon); }
+  if (v.ail) { v.body.remove(v.ail); v.ail.geometry.dispose(); v.ail = null; } if (t.ail) { const haut = m.van || m.zt >= 0.44 && !m.pickup, y = haut ? m.H + 0.02 : m.tail + 0.02, z = haut ? m.L * Math.min(0.485, m.zt) - 0.12 : g.info.zR - 0.2, k = new Kit(), w = m.W * (haut ? 0.8 : 0.9), h = haut ? 0.045 : 0.17, col = t.ail === 2 ? '#e8e4da' : '#15171a'; k.box(col, 0, y + h, z, w, 0.028, 0.24, 0, 0, 0.12).box(col, 0, y + h + 0.03, z + 0.115, w, 0.05, 0.02); for (const q of [-1, 1]) k.box(col, q * w / 2, y + h - 0.01, z, 0.025, 0.12, 0.28).box(col, q * w * 0.28, y + h / 2, z, 0.03, h, 0.12); v.ail = new T.Mesh(k.done(), MAT.ok); v.ail.castShadow = true; v.body.add(v.ail); } }
+
 // Une voiture à l'écran. car = état du jeu (voir game.js). update() recopie l'état dans les objets 3D.
 function build(car) {
   const m = MODELS[car.model], g = shell(car.model), root = new T.Group(), body = new T.Group(); root.add(body); const v = {root, body, m, g, panels: {}, slots: {}, picks: [], car}, lo = g.lo, near = [], farG = []; need(car.model); const two = (o, a) => { if (lo) o.userData.g = [o.geometry, a]; return o; };
@@ -305,13 +319,13 @@ function update(v, dt = 0, carry = null, aim = null) {
   const c = v.car; v.hoodA += ((c.hood ? 1 : 0) - v.hoodA) * Math.min(1, dt * 7); v.lift += ((c.jack ? 0.42 : 0) - v.lift) * Math.min(1, dt * 4); v.hood.rotation.x = v.hoodA * 1.02; v.jack.visible = !!c.jack && !c.yard;
   if (!!v.far !== v.isFar) { v.isFar = !!v.far; for (const o of v.picks) if (o.userData.g) o.geometry = o.userData.g[v.isFar ? 1 : 0]; if (v.g.lo) { for (const o of v.near) o.visible = !v.isFar; for (const o of v.farG) o.visible = v.isFar; v.bm.material = v.isFar ? MAT.base : MAT.car; } }
   if (v.eng) { v.eng.visible = v.hoodA > 0.02 && !v.isFar; v.cab.visible = !v.isFar; } let sag = 0; for (const id of ['roueAVG', 'roueAVD', 'roueARG', 'roueARD']) if (!c.parts[id] && !c.jack) sag += 0.02;
-  v.body.position.y = v.lift - sag;
-  for (const id in v.panels) { const p = c.panels[id], u = v.panels[id].userData.u; v.panels[id].color.set(p.color); finish(v.panels[id], p.color); u.uRust.value = p.rust; u.uDirt.value = p.dirt; u.uPaint.value = p.paint || 0; if (p.next) u.uNew.value.set(p.next); u.uGlow.value = aim && aim.k === 'panel' && aim.id === id && aim.car === c ? 1 : 0; }
+  tuner(v); v.body.position.y = v.lift - sag - (v.bas || 0); if (v.neon) { v.neon.visible = v.lift < 0.05; v.neon.material.opacity = 0.18 + 0.82 * Math.min(1, night.value * 1.4); }
+  for (const id in v.panels) { const p = c.panels[id], u = v.panels[id].userData.u; v.panels[id].color.set(p.color); finish(v.panels[id], p.color); if (c.tun && c.tun.mat) { v.panels[id].clearcoat = 0; v.panels[id].roughness = 0.78; v.panels[id].metalness = 0.05; } u.uRust.value = p.rust; u.uDirt.value = p.dirt; u.uPaint.value = p.paint || 0; if (p.next) u.uNew.value.set(p.next); u.uGlow.value = aim && aim.k === 'panel' && aim.id === id && aim.car === c ? 1 : 0; }
   for (const id in v.slots) {
     const o = v.slots[id], p = c.parts[id], on = aim && aim.k === 'part' && aim.id === id && aim.car === c;
     if (p) { o.material = on ? MAT.glow : v.brake && SLOTS[id].fam === 'feu' && p.cond >= 0.25 ? MAT.stop : SLOTS[id].fam === 'phare' && p.cond >= 0.7 ? MAT.lit : matOf(p); o.visible = true; } else { const s = SLOTS[id], open = accessible(c, id); o.visible = open; o.material = carry && carry.fam === s.fam ? MAT.ghostOn : MAT.ghost; }
     if (SLOTS[id].fam === 'pneu') { const flat = p && p.cond < 0.25 && !c.jack; o.scale.y = flat ? 0.9 : 1; }
-    if (v.loose && v.loose.id === id) { const q = v.loose.p, b = v.g.pos[id], sd = Math.sign(b[0]) || 1, w = Math.sin(performance.now() * 0.05) * 0.004 * (q > 0 ? 1 : 0), cap = SLOTS[id].need === 'capot'; o.position.set(b[0] + (/^(roue|frein)/.test(id) ? sd * q * 0.12 : 0) + w, b[1] + (cap ? q * 0.07 : 0), b[2] + (/^(phare|pcAV)/.test(id) ? -q * 0.1 : /^(feu|pcAR|pot)/.test(id) ? q * 0.1 : 0)); if (!q) v.loose = null; }
+    if (v.loose && v.loose.id === id) { const q = v.loose.p, b = v.g.pos[id], sd = Math.sign(b[0]) || 1, w = Math.sin(performance.now() * 0.05) * 0.004 * (q > 0 ? 1 : 0), cap = SLOTS[id].need === 'capot'; o.position.set(b[0] + (/^(roue|frein)/.test(id) ? sd * q * 0.12 : 0) + w, b[1] + (/^(roue|frein)/.test(id) ? v.bas || 0 : 0) + (cap ? q * 0.07 : 0), b[2] + (/^(phare|pcAV)/.test(id) ? -q * 0.1 : /^(feu|pcAR|pot)/.test(id) ? q * 0.1 : 0)); if (!q) v.loose = null; }
     o.castShadow = !!p; const nd = SLOTS[id].need; if (nd === 'capot' && v.hoodA < 0.03) o.visible = false; if (SLOTS[id].fam === 'frein' && c.parts[nd]) o.visible = false;
   }
 }

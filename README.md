@@ -9,6 +9,7 @@ Un jeu de garage en 3D à la première personne, dans le navigateur. On part ave
 - `world.js`, `rues.js` : ville, circulation, arbres, façades, personnages
 - `enligne.js` : salon en ligne avec un code, rôles, poches, équipe (PeerJS, liaison directe entre joueurs)
 - `partage.js` : garde le même garage chez tout le monde en n'échangeant que les différences
+- `persos.js` : tous les personnages, dont les quinze joueurs tirés au sort
 - `cars.js` : modèles, pièces, prix ; charge les carrosseries de `modeles/`
 - `pieces.js`, `modeles/` : fabriqués dans Blender avec les scripts de `blender/`
 - `sons.js` : tous les sons, préparés par `sons/montage.py`

@@ -2,7 +2,7 @@
 // L'état est mis à plat (chemin -> valeur). Trois opérations : '+' ajoute à un nombre (argent, expérience), '=' remplace, '-' retire.
 (function (g) {
 'use strict';
-const OBJ = '\u0001o', ARR = '\u0001a', HORS = new Set(['id', 'last', 'px', 'pz', 'yaw', 'hour', 'mute', 'wp', 'ordT', 'rivAt']);
+const OBJ = '\u0001o', ARR = '\u0001a', HORS = new Set(['id', 'last', 'px', 'pz', 'yaw', 'hour', 'mute', 'wp', 'ordT', 'rivAt', 'sosT']);
 const VOLE = new Set(['before', 'v', 'v0', 'steer', 'pit', 'rol', 'rpm', 'gear', 'gaz', 'freine', 'route', 'sq', 'bump', 'on', 'boil']); // propre à celui qui conduit
 const RANGS = new Set(['shelf', 'dug']); // listes où la place compte
 const PLUS = /^(money|sold|profit|xp|rep|ordDone)$|^(cnt|loy)\||^poches\|[^|]+\|a$|^cars\|@[^|]+\|spent$|^flags\|(washed|found|fitted)$/;

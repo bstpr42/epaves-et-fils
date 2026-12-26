@@ -7,6 +7,7 @@ Un jeu de garage en 3D à la première personne, dans le navigateur. On part ave
 ## Fichiers
 - `game.js` : économie, réparation, conduite, tablette, objectifs
 - `world.js`, `rues.js` : ville, circulation, arbres, façades, personnages
+- `enligne.js` : salon en ligne avec un code (PeerJS, liaison directe entre joueurs)
 - `cars.js` : modèles, pièces, prix ; charge les carrosseries de `modeles/`
 - `pieces.js`, `modeles/` : fabriqués dans Blender avec les scripts de `blender/`
 - `sons.js` : tous les sons, préparés par `sons/montage.py`
@@ -14,4 +15,5 @@ Un jeu de garage en 3D à la première personne, dans le navigateur. On part ave
 ## Crédits
 - Voix et une partie des bruitages : [elevenlabs.io](https://elevenlabs.io), formule gratuite, usage non commercial
 - Moteur 3D : [three.js](https://threejs.org) r160, licence MIT (`three.LICENSE.txt`)
+- Liaison entre joueurs : [PeerJS](https://peerjs.com) 1.5.5, licence MIT (`peerjs.LICENSE.txt`)
 - Polices : Barlow Semi Condensed et Bowlby One, Google Fonts

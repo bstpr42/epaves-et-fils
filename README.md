@@ -1,1 +1,17 @@
-# epaves-et-fils
+# Épaves & Fils
+
+Un jeu de garage en 3D à la première personne, dans le navigateur. On part avec 500 €, on achète une épave, on trouve la panne, on commande la bonne pièce, on répare, on repeint et on livre la voiture au client.
+
+**Jouer : https://bstpr42.github.io/epaves-et-fils/** (ordinateur conseillé)
+
+## Fichiers
+- `game.js` : économie, réparation, conduite, tablette, objectifs
+- `world.js`, `rues.js` : ville, circulation, arbres, façades, personnages
+- `cars.js` : modèles, pièces, prix ; charge les carrosseries de `modeles/`
+- `pieces.js`, `modeles/` : fabriqués dans Blender avec les scripts de `blender/`
+- `sons.js` : tous les sons, préparés par `sons/montage.py`
+
+## Crédits
+- Voix et une partie des bruitages : [elevenlabs.io](https://elevenlabs.io), formule gratuite, usage non commercial
+- Moteur 3D : [three.js](https://threejs.org) r160, licence MIT (`three.LICENSE.txt`)
+- Polices : Barlow Semi Condensed et Bowlby One, Google Fonts

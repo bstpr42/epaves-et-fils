@@ -5,7 +5,7 @@
 const OBJ = '\u0001o', ARR = '\u0001a', HORS = new Set(['id', 'last', 'px', 'pz', 'yaw', 'hour', 'mute', 'wp', 'ordT', 'rivAt', 'sosT']);
 const VOLE = new Set(['before', 'v', 'v0', 'steer', 'pit', 'rol', 'rpm', 'gear', 'gaz', 'freine', 'route', 'sq', 'bump', 'on', 'boil', 'pen']); // propre à celui qui conduit
 const RANGS = new Set(['shelf', 'dug']); // listes où la place compte
-const PLUS = /^(money|sold|profit|xp|rep|ordDone)$|^(cnt|loy)\||^poches\|[^|]+\|a$|^cars\|@[^|]+\|spent$|^flags\|(washed|found|fitted)$/;
+const PLUS = /^(money|sold|profit|xp|rep|ordDone)$|^(cnt|loy|cpt)\||^poches\|[^|]+\|a$|^cars\|@[^|]+\|(spent$|fr\|)|^flags\|(washed|found|fitted)$/;
 const estObj = v => v !== null && typeof v === 'object', pere = p => { const i = p.lastIndexOf('|'); return i < 0 ? '' : p.slice(0, i); };
 const cle = o => o.id != null ? String(o.id) : o.car && o.car.id != null ? 'c' + o.car.id : o._k || (o._k = Math.random().toString(36).slice(2, 10));
 const nettoie = (k, v) => k === 'before' ? undefined : v;

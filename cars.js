@@ -101,11 +101,11 @@ float fb(vec3 p){return n3(p)*.5+n3(p*2.1)*.3+n3(p*4.7)*.2;}\n`;
 // Peinture d'un panneau : couleur + nouvelle couche en cours + rouille + saleté, le tout calculé dans le shader
 function paintMat(color) {
   const m = new T.MeshPhysicalMaterial({color, roughness: 0.42, metalness: 0.12, side: T.DoubleSide, clearcoat: 1, clearcoatRoughness: 0.07});
-  const u = m.userData.u = {uNew: {value: new T.Color(color)}, uPaint: {value: 0}, uRust: {value: 0}, uDirt: {value: 0}, uSeed: {value: Math.random() * 40}, uGlow: {value: 0}, uBn: {value: 0}, uBc: {value: new T.Color('#fff')}, uBl: {value: 0.9}};
+  const u = m.userData.u = {uNew: {value: new T.Color(color)}, uPaint: {value: 0}, uRust: {value: 0}, uDirt: {value: 0}, uDent: {value: 0}, uSeed: {value: Math.random() * 40}, uGlow: {value: 0}, uBn: {value: 0}, uBc: {value: new T.Color('#fff')}, uBl: {value: 0.9}};
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = 'varying vec3 vP,vO;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vO=normal;');
-    s.fragmentShader = 'varying vec3 vP,vO;uniform vec3 uNew,uBc;uniform float uPaint,uRust,uDirt,uSeed,uGlow,uBn,uBl;float rk,dk;\n' + NOISE + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vP,vO;uniform vec3 uNew,uBc;uniform float uPaint,uRust,uDirt,uDent,uSeed,uGlow,uBn,uBl;float rk,dk;\n' + NOISE + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 q=vP+uSeed; float a=fb(q*5.),b=fb(q*3.1+9.); float pk=smoothstep(1.02-uPaint*1.1,1.12-uPaint*1.1,.35+a*.65+.0001); diffuseColor.rgb=mix(diffuseColor.rgb,uNew,uPaint>=1.?1.:pk);
         if(uBn>.5){vec3 no=normalize(vO);float ax=abs(vP.x),h=step(.32,abs(no.y)+(1.-step(.5,abs(no.x)))*.5),k=0.,l=step(.5,abs(no.x)),dy=uBl-vP.y; // bandes : dessus, flancs, damier, deux tons
@@ -114,10 +114,19 @@ function paintMat(color) {
           diffuseColor.rgb=mix(diffuseColor.rgb,uBc,clamp(k,0.,1.));}
         float t=1.02-uRust*.72; rk=uRust>.01?smoothstep(t-.05,t+.05,a+.18*(1.-smoothstep(.25,.6,vP.y))):0.; vec3 rc=mix(vec3(.23,.07,.02),vec3(.42,.16,.05),fb(q*19.)); diffuseColor.rgb=mix(diffuseColor.rgb,rc,rk);
         dk=clamp(uDirt*(.35+b*1.1+.5*(1.-smoothstep(.2,.8,vP.y))),0.,.93)*step(.01,uDirt); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.155,.1)*(.7+a*.6),dk); diffuseColor.rgb+=uGlow*vec3(.16,.13,.02);`)
+      .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
+        if(uDent>.004){vec3 e=(vP+uSeed)*4.2; float k=.036*sqrt(uDent),h0=smoothstep(.3,.85,n3(e)); // creux : on penche la normale selon la pente du bruit
+          vec3 g=vec3(smoothstep(.3,.85,n3(e+vec3(.08,0.,0.)))-h0,smoothstep(.3,.85,n3(e+vec3(0.,.08,0.)))-h0,smoothstep(.3,.85,n3(e+vec3(0.,0.,.08)))-h0)/.08*4.2;
+          vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 gv=(dot(g,dFdx(vP))*r1+dot(g,dFdy(vP))*r2)*sign(dt)*k;
+          normal=normalize(abs(dt)*normal+gv);
+          #ifdef USE_CLEARCOAT
+          clearcoatNormal=normal;
+          #endif
+        }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.95,max(rk,dk));')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=1.-max(rk,dk);material.clearcoatRoughness=mix(material.clearcoatRoughness,.6,max(rk,dk*1.4>1.?1.:dk));\n#endif\n');
   };
-  m.customProgramCacheKey = () => 'tole3'; return m;
+  m.customProgramCacheKey = () => 'tole4'; return m;
 }
 // chaque sommet peut porter sa propre matière (attribut mr : métal, rugosité), sinon celle du matériau s'applique
 const std = (o) => { const wear = o.roughness >= 0.85 ? 1 : 0, ln = o.lens; delete o.lens; const m = new T.MeshStandardMaterial(Object.assign({vertexColors: true, roughness: 0.62, metalness: 0.15}, o)); m.onBeforeCompile = s => { s.vertexShader = 'attribute vec2 mr;varying vec2 vMR;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMR=mr;'); s.fragmentShader = 'varying vec2 vMR;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(vMR.y>.01)roughnessFactor=' + (wear ? 'mix(vMR.y,.95,.7);' : 'vMR.y;')).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(vMR.y>.01)metalnessFactor=vMR.x' + (wear ? '*.45;' : ';')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + (ln ? '\nif(vMR.y>.13)totalEmissiveRadiance*=0.;' : '')); }; m.customProgramCacheKey = () => 'mr' + wear + (ln ? 'l' : ''); return m; };
@@ -323,7 +332,7 @@ function update(v, dt = 0, carry = null, aim = null) {
   if (!!v.far !== v.isFar) { v.isFar = !!v.far; for (const o of v.picks) if (o.userData.g) o.geometry = o.userData.g[v.isFar ? 1 : 0]; if (v.g.lo) { for (const o of v.near) o.visible = !v.isFar; for (const o of v.farG) o.visible = v.isFar; v.bm.material = v.isFar ? MAT.base : MAT.car; } }
   if (v.eng) { v.eng.visible = v.hoodA > 0.02 && !v.isFar; v.cab.visible = !v.isFar; } let sag = 0; for (const id of ['roueAVG', 'roueAVD', 'roueARG', 'roueARD']) if (!c.parts[id] && !c.jack) sag += 0.02;
   tuner(v); v.body.position.y = v.lift - sag - (v.bas || 0); if (v.neon) { v.neon.visible = v.lift < 0.05; v.neon.material.opacity = 0.18 + 0.82 * Math.min(1, night.value * 1.4); }
-  for (const id in v.panels) { const p = c.panels[id], u = v.panels[id].userData.u; v.panels[id].color.set(p.color); finish(v.panels[id], p.color); if (c.tun && c.tun.mat) { v.panels[id].clearcoat = 0; v.panels[id].roughness = 0.78; v.panels[id].metalness = 0.05; } u.uRust.value = p.rust; u.uDirt.value = p.dirt; u.uPaint.value = p.paint || 0; if (p.next) u.uNew.value.set(p.next); u.uGlow.value = aim && aim.k === 'panel' && aim.id === id && aim.car === c ? 1 : 0; }
+  for (const id in v.panels) { const p = c.panels[id], u = v.panels[id].userData.u; v.panels[id].color.set(p.color); finish(v.panels[id], p.color); if (c.tun && c.tun.mat) { v.panels[id].clearcoat = 0; v.panels[id].roughness = 0.78; v.panels[id].metalness = 0.05; } u.uRust.value = p.rust; u.uDirt.value = p.dirt; u.uDent.value = p.dent || 0; u.uPaint.value = p.paint || 0; if (p.next) u.uNew.value.set(p.next); u.uGlow.value = aim && aim.k === 'panel' && aim.id === id && aim.car === c ? 1 : 0; }
   for (const id in v.slots) {
     const o = v.slots[id], p = c.parts[id], on = aim && aim.k === 'part' && aim.id === id && aim.car === c;
     if (p) { o.material = on ? MAT.glow : v.brake && SLOTS[id].fam === 'feu' && p.cond >= 0.25 ? MAT.stop : SLOTS[id].fam === 'phare' && p.cond >= 0.7 ? MAT.lit : matOf(p); o.visible = true; } else { const s = SLOTS[id], open = accessible(c, id); o.visible = open; o.material = carry && carry.fam === s.fam ? MAT.ghostOn : MAT.ghost; }

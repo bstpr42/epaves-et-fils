@@ -93,5 +93,5 @@ function garees(W, scene) { W.loin = W.low.map(g => allege(g, 0.085)); // voitur
   let T0 = 0, px = 1e9, pz = 0; W.gareesStep = (x, z) => { if (Math.hypot(x - px, z - pz) < 6) return; px = x; pz = z; for (const [a, b, l] of L) { let n = 0, m = 0; for (const g of l) { const d = Math.hypot(g.x - x, g.z - z); if (d > (W.leger ? 55 : 120)) continue; M.compose(V.set(g.x, 0.02, g.z), q.setFromAxisAngle(U, g.yaw), I); if (d < (W.leger ? 12 : 27) && n < a.instanceMatrix.count) a.setMatrixAt(n++, M); else b.setMatrixAt(m++, M); } a.count = n; b.count = m; a.instanceMatrix.needsUpdate = b.instanceMatrix.needsUpdate = true; } }; }
 
 // ---------------------------------------------------------------- Personnages : formes arrondies, jambes et bras qui bougent. Regarde vers -z.
-window.Rues = {tree, haie, facade, maison, feuilles, atlasMesh, decor, garees};
+window.Rues = {vent, tree, haie, facade, maison, feuilles, atlasMesh, decor, garees};
 })();
